@@ -13,6 +13,7 @@ interface State {
   online: Record<string, boolean>   // operators connected to the chat, from XMPP presence
   mobile: Record<string, boolean>   // operators reachable through the mobile app
   inactive: Record<string, string>  // operators gone from the CTI: username -> last name
+  chatUsers: Record<string, boolean> | null // operators whose profile has the chat; null: not known, everyone
   guests: Record<string, string>    // people outside the PBX in a room: guest id -> their name in the room (unique there)
   shared: Record<string, boolean>   // groups opened to people outside, by room name
   locked: Record<string, boolean>   // of those, the ones whose link no longer lets anyone in
@@ -45,6 +46,7 @@ interface State {
   setOnline(peer: string, online: boolean): void
   setMobile(users: string[]): void
   setInactive(users: Record<string, string>): void
+  setChatUsers(users: string[]): void
   setGuest(id: string, name: string): void
   setShared(rooms: string[]): void
   setLocked(room: string, locked: boolean): void
@@ -117,6 +119,7 @@ export const useStore = create<State>((set, get) => ({
   online: {},
   mobile: {},
   inactive: {},
+  chatUsers: null,
   guests: {},
   shared: {},
   locked: {},
@@ -149,7 +152,7 @@ export const useStore = create<State>((set, get) => ({
   })(),
 
   setStatus: (status, error) => set({ status, error }),
-  reset: () => set({ status: 'connecting', error: undefined, contacts: {}, online: {}, mobile: {}, inactive: {}, guests: {}, shared: {}, locked: {}, conversations: {}, gone: {}, order: [], open: null, picker: false, synced: false, muted: {}, dnd: false, find: null }),
+  reset: () => set({ status: 'connecting', error: undefined, contacts: {}, online: {}, mobile: {}, inactive: {}, chatUsers: null, guests: {}, shared: {}, locked: {}, conversations: {}, gone: {}, order: [], open: null, picker: false, synced: false, muted: {}, dnd: false, find: null }),
   // The host may send partial entries: a name is always there, the username at worst.
   // An entry without the avatar key keeps the one already known: hosts may leave avatars out of presence updates.
   // My own entry, when the host sends it, only carries my presence.
@@ -162,6 +165,7 @@ export const useStore = create<State>((set, get) => ({
     })),
   setMobile: (users) => set({ mobile: Object.fromEntries(users.map((u) => [u, true])) }),
   setInactive: (inactive) => set({ inactive }),
+  setChatUsers: (users) => set({ chatUsers: Object.fromEntries(users.map((u) => [u, true])) }),
   setGuest: (id, name) => set((s) => ({ guests: { ...s.guests, [id]: name } })),
   setShared: (rooms) => set({ shared: Object.fromEntries(rooms.map((r) => [r, true])) }),
   setLocked: (room, locked) => set((s) => (!!s.locked[room] === locked ? s : { locked: { ...s.locked, [room]: locked } })),
@@ -329,3 +333,6 @@ export const useStore = create<State>((set, get) => ({
 
 /** A room with people outside: made for them, or a group its owner opened to them. */
 export const isShared = (shared: Record<string, boolean>, peer: string) => isExternal(peer) || !!shared[peer.split('@')[0]]
+
+/** An operator in the CTI whose profile has no chat: not offered, and their chat is read-only. */
+export const noChat = (st: Pick<State, 'chatUsers' | 'inactive'>, username: string) => !!st.chatUsers && !st.chatUsers[username] && !st.inactive[username]

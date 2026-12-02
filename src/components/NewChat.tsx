@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react'
-import { useStore } from '../store'
+import { noChat, useStore } from '../store'
 import { Avatar, PresenceDot } from './Avatar'
 import { Button, Icon } from './Button'
 import { t } from '../i18n'
@@ -18,7 +18,7 @@ export async function shrink(file: File): Promise<string> {
 }
 
 export function NewChat({ onOpen, onCreateGroup, onInvite, onDragStart, docked }: { onOpen: (peer: string) => void; onCreateGroup: (name: string, members: string[], avatar?: string, share?: boolean) => Promise<GuestInfo | void>; onInvite?: (name: string) => Promise<GuestInfo>; onDragStart?: (e: React.PointerEvent) => void; docked?: boolean }) {
-  const { contacts, online, mobile, setPicker, myName } = useStore()
+  const { contacts, online, mobile, setPicker, myName, chatUsers, inactive } = useStore()
   const [q, setQ] = useState('')
   const [selected, setSelected] = useState<string[]>([])
   const [name, setName] = useState('')
@@ -47,10 +47,11 @@ export function NewChat({ onOpen, onCreateGroup, onInvite, onDragStart, docked }
   const step = (on: boolean) => (setExt(on), setSelected([]), setQ(''), setError(''))
 
   const list = useMemo(() => {
-    const all = Object.values(contacts)
+    // Colleagues without the chat in their profile are not offered: they would never read it.
+    const all = Object.values(contacts).filter((c) => !noChat({ chatUsers, inactive }, c.username))
     const s = q.trim().toLowerCase()
     return s ? all.filter((c) => (c.name ?? '').toLowerCase().includes(s) || c.username.includes(s)) : all
-  }, [contacts, q])
+  }, [contacts, chatUsers, inactive, q])
 
   const toggle = (u: string) => setSelected((sel) => (sel.includes(u) ? sel.filter((x) => x !== u) : [...sel, u]))
   const create = async () => {

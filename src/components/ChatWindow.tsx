@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
-import { isShared, useStore } from '../store'
+import { isShared, noChat, useStore } from '../store'
 import { emit } from '../events'
 import { Avatar, GroupAvatar, PresenceDot } from './Avatar'
 import { Button, Icon } from './Button'
@@ -61,8 +61,8 @@ const callable = (presence?: string) => !!presence && !['offline', 'dnd', 'busy'
 /** The floating conversation: phone-island surface, radius and buttons. */
 export function ChatWindow({ peer, actions, onDragStart, docked }: { peer: string; actions: WindowActions; onDragStart?: (e: React.PointerEvent) => void; docked?: boolean }) {
   // Only what this window shows: a message elsewhere, or an operator's presence, must not re-render it.
-  const { c, contacts, guests, shared, guestsOn, online, mobile, inactive, status, closeChat, openChat, markRead, order, me, expanded, place, pinnable, muted, setMuted, moveTo } = useStore(
-    useShallow((s) => ({ c: s.conversations[peer], contacts: s.contacts, guests: s.guests, shared: s.shared, guestsOn: s.guestsOn, online: s.online, mobile: s.mobile, inactive: s.inactive, status: s.status, closeChat: s.closeChat, openChat: s.openChat, markRead: s.markRead, order: s.order, me: s.me, expanded: s.expanded, place: s.place, pinnable: s.pinnable, muted: !!s.muted[peer], setMuted: s.setMuted, moveTo: s.moveTo })),
+  const { c, contacts, guests, shared, guestsOn, online, mobile, inactive, chatUsers, status, closeChat, openChat, markRead, order, me, expanded, place, pinnable, muted, setMuted, moveTo } = useStore(
+    useShallow((s) => ({ c: s.conversations[peer], contacts: s.contacts, guests: s.guests, shared: s.shared, guestsOn: s.guestsOn, online: s.online, mobile: s.mobile, inactive: s.inactive, chatUsers: s.chatUsers, status: s.status, closeChat: s.closeChat, openChat: s.openChat, markRead: s.markRead, order: s.order, me: s.me, expanded: s.expanded, place: s.place, pinnable: s.pinnable, muted: !!s.muted[peer], setMuted: s.setMuted, moveTo: s.moveTo })),
   )
   // The head this window belongs to: index 0 is the bottom head (its centre 2.25rem above the window bottom), each one 3.75rem higher.
   const slot = Math.max(0, order.indexOf(peer))
@@ -225,6 +225,8 @@ export function ChatWindow({ peer, actions, onDragStart, docked }: { peer: strin
   if (!c) return null
   // An operator gone from the CTI: the chat stays to read, nothing more to send.
   const gone = c.kind !== 'group' && !!inactive[peer]
+  // An operator whose profile has no chat: the chat stays to read, a message would never be read.
+  const nochat = c.kind !== 'group' && noChat({ chatUsers, inactive }, peer)
   // Removed from a group: the newest notice about me says so; the chat stays to read.
   const kicked = c.kind === 'group' && c.messages.findLast((m) => m.notice && (m.notice.event === 'add' || m.notice.event === 'remove') && m.notice.users.includes(me))?.notice?.event === 'remove'
   return (
@@ -265,6 +267,8 @@ export function ChatWindow({ peer, actions, onDragStart, docked }: { peer: strin
           <div className="ci-text-xs ci-leading-4 ci-text-gray-500 dark:ci-text-gray-400 ci-truncate">
             {gone
               ? t('Chat.No longer active')
+              : nochat
+              ? t('Chat.Chat not active')
               : status !== 'online'
               ? t(`Status.${status}`)
               : c.kind === 'group'
@@ -415,8 +419,8 @@ export function ChatWindow({ peer, actions, onDragStart, docked }: { peer: strin
         key={peer}
         members={c?.kind === 'group' ? c.members : undefined}
         focusKey={focusTick}
-        disabled={status !== 'online' || gone || kicked}
-        disabledText={gone ? t('Chat.No longer active') : kicked ? t('Chat.No longer in this group') : undefined}
+        disabled={status !== 'online' || gone || nochat || kicked}
+        disabledText={gone ? t('Chat.No longer active') : nochat ? t('Chat.Chat not active') : kicked ? t('Chat.No longer in this group') : undefined}
         onSend={(text, files) => actions.send(peer, text, reply ?? undefined, files).then(() => setReply(null))}
         onTyping={(v) => actions.typing(peer, v)}
         onFile={(f) => actions.upload(peer, f)}

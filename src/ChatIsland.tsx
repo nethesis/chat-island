@@ -5,9 +5,9 @@ import { useDrag } from './drag'
 import { Chat, DOMAIN } from './xmpp'
 import { noticeText } from './notice'
 import { chime } from './sound'
-import { isShared, peerOf, useStore } from './store'
+import { isShared, noChat, peerOf, useStore } from './store'
 import type { GuestInfo } from './api'
-import { chatHost, deleteHistory, fetchContacts, fetchConversations, fetchPresence, fetchInactive, fetchMobile, getGuest, inviteGuest, listShared, newGuestLink, shareGroup, removeGuest, revokeGuest, searchMessages } from './api'
+import { chatHost, deleteHistory, fetchContacts, fetchConversations, fetchPresence, fetchInactive, fetchChatUsers, fetchMobile, getGuest, inviteGuest, listShared, newGuestLink, shareGroup, removeGuest, revokeGuest, searchMessages } from './api'
 import { dropWebPush, registerWebPush } from './push'
 import { emit, listen, type ContactsEvent } from './events'
 import { Dock } from './components/Dock'
@@ -72,6 +72,7 @@ function summarize(): ConversationSummary[] {
         kind: c.kind,
         name: c.kind === 'group' ? c.name ?? c.peer.split('@')[0] : contact?.name ?? st.inactive[c.peer] ?? c.peer,
         inactive: c.kind === 'group' ? undefined : !!st.inactive[c.peer],
+        nochat: c.kind === 'group' ? undefined : noChat(st, c.peer),
         avatar: c.kind === 'group' ? c.avatar : contact?.avatar,
         online: c.kind === 'group' ? false : !!st.online[c.peer],
         mobile: c.kind === 'group' ? false : !!st.mobile[c.peer],
@@ -606,6 +607,10 @@ export function ChatIsland({ dataConfig, position = 'bottom-right', theme, servi
       fetchMobile(cfg.host, cfg.token).then(s.setMobile).catch(() => {})
       listShared(cfg.host, cfg.token).then(s.setShared).catch(() => {})
       fetchInactive(cfg.host, cfg.token).then(s.setInactive).catch(() => {})
+      // Who has the chat in their profile: the host hides the chat button on the others.
+      fetchChatUsers(cfg.host, cfg.token)
+        .then((users) => (s.setChatUsers(users), emit('chat-island-chat-users', { users })))
+        .catch(() => {})
     }
     mobile()
     fetch(`https://${cfg.host}/chat-gw/guest/link`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
@@ -711,7 +716,7 @@ export function ChatIsland({ dataConfig, position = 'bottom-right', theme, servi
   const listKey = useStore((st) =>
     Object.values(st.conversations)
       .map((c) => `${c.peer}:${c.kind}:${c.owner ? 1 : 0}:${c.name ?? ''}:${(c.members ?? []).length}:${(c.members ?? []).filter(isGuest).map((u) => st.guests[u] ?? '').join(',')}:${c.unread}:${c.messages[c.messages.length - 1]?.id ?? ''}`)
-      .join('|') + '#' + Object.keys(st.contacts).length + '#' + Object.values(st.online).filter(Boolean).length + '#' + Object.values(st.conversations).map((c) => st.contacts[c.peer]?.presence ?? '').join(',') + '#' + Object.keys(st.inactive).length + '#' + Object.keys(st.muted).join(',') + '#' + Object.keys(st.shared).join(',') + '#' + Object.keys(st.locked).filter((r) => st.locked[r]).join(',') + (st.synced ? '#synced' : ''),
+      .join('|') + '#' + Object.keys(st.contacts).length + '#' + Object.values(st.online).filter(Boolean).length + '#' + Object.values(st.conversations).map((c) => st.contacts[c.peer]?.presence ?? '').join(',') + '#' + Object.keys(st.inactive).length + '#' + Object.keys(st.chatUsers ?? {}).length + '#' + Object.keys(st.muted).join(',') + '#' + Object.keys(st.shared).join(',') + '#' + Object.keys(st.locked).filter((r) => st.locked[r]).join(',') + (st.synced ? '#synced' : ''),
   )
   useEffect(() => emit('chat-island-conversations', { conversations: summarize(), ready: useStore.getState().synced }), [listKey])
 
