@@ -150,6 +150,7 @@ A complete example page is in `widget-example/`; the live demo is `index.html`.
 | `chat-island-pin` | out | `{ pinned }` the person asked to pin to, or unpin from, the host's panel |
 | `chat-island-window` | out | `{ open, picker }` what a pinned host should show: a conversation, the picker or nothing |
 | `chat-island-host` | out | `{ host }` where the person keeps the chat windows while NethLink runs: `nethlink` (default) or `cti`; on start and on every move, from any of their clients |
+| `chat-island-chat-users` | out | `{ users }` the operators whose CTI profile has the chat, on start and every two minutes: the host hides its chat buttons on the others. Not sent when the server cannot tell: then everyone keeps the chat. In the island those colleagues are not offered for a new chat or a group, and a chat with one of them is read-only (`nochat` in `chat-island-conversations`) |
 | `chat-island-guest-link` | out | `{ id, room, link, expires }` the invite link of a `chat-island-guest-invite` (shown only now: the server keeps its hash), or `{ id, error }` |
 | `chat-island-notify` | out | `{ peer, name, body, kind, author, text, attachment, avatar, ts }` message not in view |
 

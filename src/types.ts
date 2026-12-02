@@ -93,6 +93,7 @@ export interface ConversationSummary {
   mobile?: boolean
   presence?: string // the CTI's main presence (online, busy, dnd...): hosts paint the dot as the island does
   inactive?: boolean // no longer in the CTI: read-only
+  nochat?: boolean // in the CTI without the chat in their profile: read-only
   owner?: boolean // a group I created: deleting it removes it for everyone
   unread: number
   members?: string[]

@@ -44,6 +44,13 @@ export async function fetchInactive(host: string, token: string): Promise<Record
   return Object.fromEntries(users.map((u) => [u.username, u.name || u.username]))
 }
 
+/** Operators whose CTI profile has the chat: the others get no chat. Throws when the server does not know. */
+export async function fetchChatUsers(host: string, token: string): Promise<string[]> {
+  const r = await fetch(`https://${host}/chat-gw/users/chat`, { headers: { Authorization: `Bearer ${token}` } })
+  if (!r.ok) throw new Error(`users/chat: HTTP ${r.status}`)
+  return ((await r.json()) as { users: string[] }).users
+}
+
 /** Everyone I have a chat with, operators and groups, the latest first. */
 export async function fetchConversations(host: string, token: string): Promise<string[]> {
   const r = await fetch(`https://${host}/chat-gw/conversations`, { headers: { Authorization: `Bearer ${token}` } })

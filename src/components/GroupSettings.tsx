@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
-import { useStore } from '../store'
+import { noChat, useStore } from '../store'
 import type { Conversation } from '../types'
 import { Avatar, GroupAvatar } from './Avatar'
 import { Icon } from './Button'
@@ -35,7 +35,7 @@ export function Confirm({ text, action, busy, onCancel, onConfirm }: { text: str
 }
 
 export function GroupSettings({ conv, wide, onEdit, onGuest, onShare, onClose }: { conv: Conversation; wide?: boolean; onEdit: (change: Change) => Promise<void>; onGuest?: (op?: 'link' | 'revoke' | 'remove', guest?: string) => Promise<GuestInfo>; onShare?: () => Promise<GuestInfo>; onClose: () => void }) {
-  const { contacts, inactive, guests, me } = useStore(useShallow((s) => ({ contacts: s.contacts, inactive: s.inactive, guests: s.guests, me: s.me })))
+  const { contacts, inactive, chatUsers, guests, me } = useStore(useShallow((s) => ({ contacts: s.contacts, inactive: s.inactive, chatUsers: s.chatUsers, guests: s.guests, me: s.me })))
   const [name, setName] = useState(conv.name ?? '')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -58,10 +58,10 @@ export function GroupSettings({ conv, wide, onEdit, onGuest, onShare, onClose }:
   const candidates = useMemo(() => {
     const s = q.trim().toLowerCase()
     return Object.values(contacts)
-      .filter((c) => c.username !== me && !conv.members?.includes(c.username) && !inactive[c.username])
+      .filter((c) => c.username !== me && !conv.members?.includes(c.username) && !inactive[c.username] && !noChat({ chatUsers, inactive }, c.username))
       .filter((c) => !s || c.name.toLowerCase().includes(s) || c.username.includes(s))
       .sort((a, b) => a.name.localeCompare(b.name))
-  }, [contacts, inactive, me, conv.members, q])
+  }, [contacts, inactive, chatUsers, me, conv.members, q])
 
   const run = async (change: Change, after?: () => void) => {
     setBusy(true)
